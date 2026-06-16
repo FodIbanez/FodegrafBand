@@ -1,0 +1,2377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fodegrafband Pro</title>
+    <!-- Tailwind CSS for high-end modern layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Html5Qrcode Library for universal web scanning on iOS/Android -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Lucide Icons for high-end aesthetics -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Pulse scanning laser animation */
+        @keyframes scanLaser {
+            0% { top: 10%; opacity: 0.3; }
+            50% { top: 90%; opacity: 0.8; }
+            100% { top: 10%; opacity: 0.3; }
+        }
+        .laser-line {
+            animation: scanLaser 2.5s infinite ease-in-out;
+        }
+        /* Custom scrollbar for gallery and logs */
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 1);
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(79, 70, 229, 0.6);
+            border-radius: 4px;
+        }
+        /* Recording indicator animation */
+        @keyframes pulse-red {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.4; transform: scale(1.1); }
+        }
+        .recording-pulse {
+            animation: pulse-red 1.5s infinite ease-in-out;
+        }
+        /* Transitions */
+        .aspect-transition {
+            transition: aspect-ratio 0.4s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+
+<!-- Cloud Synchronization Core Integration (Firebase ESM Loader) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithPopup, GoogleAuthProvider, signOut, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, updateDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        // Bind to global window reference safely
+        window.FgbFirebase = { initializeApp, getAuth, signInWithPopup, GoogleAuthProvider, signOut, signInWithCustomToken, signInAnonymously, onAuthStateChanged, getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, updateDoc, deleteDoc, getDocs };
+
+        // ==========================================
+        // FIREBASE CONFIG — Replace with your own values from Firebase Console
+        // Project Settings > Your Apps > firebaseConfig
+        // ==========================================
+        const firebaseConfig = {
+            apiKey: "AIzaSyCN4JecfwhKj-OufuPSZ0bTQtY8Qml3iEY",
+  authDomain: "fodegrafband.firebaseapp.com",
+  projectId: "fodegrafband",
+  storageBucket: "fodegrafband.firebasestorage.app",
+  messagingSenderId: "869409257725",
+  appId: "1:869409257725:web:0f4d890be8a41d20652694",
+  measurementId: "G-ES452SMGRH"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        window.FgbAuth = auth;
+
+        // Listen for auth state changes and update the header UI
+        onAuthStateChanged(auth, (user) => {
+            const emailEl = document.getElementById('staff-email-display');
+            const signInBtn = document.getElementById('google-signin-btn');
+            const signOutBtn = document.getElementById('staff-signout-btn');
+            if (user) {
+                if (emailEl) emailEl.textContent = user.email;
+                if (signInBtn) signInBtn.classList.add('hidden');
+                if (signOutBtn) signOutBtn.classList.remove('hidden');
+            } else {
+                if (emailEl) emailEl.textContent = '';
+                if (signInBtn) signInBtn.classList.remove('hidden');
+                if (signOutBtn) signOutBtn.classList.add('hidden');
+            }
+        });
+    </script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between font-sans">
+
+<!-- Global Dual Portal Switcher (Header) -->
+    <header class="bg-slate-950 border-b border-slate-800 py-4 px-6 sticky top-0 z-40 shadow-md">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="aperture" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-white tracking-tight leading-none">Fodegrafband Pro</h1>
+                    <span class="text-[10px] text-indigo-400 font-bold tracking-widest uppercase">4K ULTRA SCANNER & MEDIA HUB</span>
+                </div>
+            </div>
+
+<!-- Navigation Toggles -->
+            <div class="flex bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button id="nav-operator-btn" onclick="switchPortal('operator')" class="px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 bg-indigo-600 text-white shadow-sm">
+                    <i data-lucide="shield-alert" class="w-4 h-4"></i>
+                    Staff Console
+                </button>
+                <button id="nav-customer-btn" onclick="switchPortal('customer')" class="px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-white">
+                    <i data-lucide="users" class="w-4 h-4"></i>
+                    Customer Portal
+                </button>
+            </div>
+
+<!-- Google Auth Controls -->
+            <div class="flex items-center gap-3">
+                <span id="staff-email-display" class="text-xs text-indigo-300 font-mono hidden sm:block truncate max-w-[160px]"></span>
+                <button id="google-signin-btn" onclick="signInWithGoogle()"
+                    class="px-4 py-2 bg-white text-slate-900 text-xs font-bold rounded-xl flex items-center gap-2 shadow hover:bg-slate-100 transition-all">
+                    <img src="https://www.google.com/favicon.ico" class="w-4 h-4" alt="Google">
+                    Sign In with Google
+                </button>
+                <button id="staff-signout-btn" onclick="signOutStaff()"
+                    class="hidden px-3 py-2 bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl flex items-center gap-2 hover:bg-slate-700 transition-all">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    Sign Out
+                </button>
+            </div>
+        </div>
+    </header>
+
+<!-- ========================================== -->
+    <!-- PORTAL 1: STAFF OPERATOR CONSOLE          -->
+    <!-- ========================================== -->
+    <main id="operator-portal" class="max-w-7xl w-full mx-auto p-4 md:p-6 lg:p-8 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+<!-- LEFT PANELS: Scanner, Camera Stream & Live Capture (Col 7) -->
+        <div class="lg:col-span-7 flex flex-col gap-6">
+
+<!-- Unified Camera Engine (Scanner OR Photo Capture Suite) -->
+            <div class="bg-slate-950 border border-slate-850 rounded-2xl overflow-hidden shadow-xl flex flex-col">
+                <div class="p-4 bg-slate-900 border-b border-slate-800 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span id="camera-status-indicator" class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                        <span id="camera-status-text" class="text-xs font-bold uppercase tracking-wider text-slate-400">Scanner Ready</span>
+                    </div>
+
+<div class="flex items-center gap-2">
+                        <!-- Camera selector -->
+                        <select id="camera-select" class="text-xs bg-slate-950 border border-slate-800 text-slate-300 rounded-lg px-2 py-1 outline-none focus:ring-1 focus:ring-indigo-500 max-w-[150px] md:max-w-[200px]" disabled>
+                            <option value="">Detecting Lenses...</option>
+                        </select>
+                    </div>
+                </div>
+
+<!-- Video Screen Canvas viewport (Aspect Ratio scales fluidly based on video vertical/horizontal choice) -->
+                <div class="relative bg-black flex items-center justify-center overflow-hidden w-full mx-auto p-2">
+                    <div id="viewfinder-wrapper" class="relative w-full max-w-full aspect-video bg-slate-950 rounded-xl overflow-hidden shadow-inner aspect-transition animate-[fadeIn_0.3s_ease]">
+                        <!-- Mode A: Barcode Scanner UI Overlay -->
+                        <div id="scanner-visual-layer" class="absolute inset-0 z-[10] pointer-events-none flex items-center justify-center transition-opacity duration-200">
+                            <!-- Targeting reticle -->
+                            <div class="w-48 h-48 md:w-64 md:h-64 border-2 border-indigo-400/50 rounded-2xl relative">
+                                <div class="absolute -top-1 -left-1 w-6 h-6 border-t-4 border-l-4 border-indigo-500 rounded-tl"></div>
+                                <div class="absolute -top-1 -right-1 w-6 h-6 border-t-4 border-r-4 border-indigo-500 rounded-tr"></div>
+                                <div class="absolute -bottom-1 -left-1 w-6 h-6 border-b-4 border-l-4 border-indigo-500 rounded-bl"></div>
+                                <div class="absolute -bottom-1 -right-1 w-6 h-6 border-b-4 border-r-4 border-indigo-500 rounded-br"></div>
+                                <div class="absolute left-1/2 -translate-x-1/2 w-11/12 h-[3px] bg-red-500 shadow-[0_0_10px_#ef4444] laser-line"></div>
+                            </div>
+                        </div>
+
+<!-- Live View Template Overlays (Interactive UI Layer) -->
+                        <div id="live-template-container" class="absolute inset-0 z-[15] pointer-events-none flex items-center justify-center transition-all duration-300">
+                            <!-- Content injected programmatically by updateLiveTemplatePreview() -->
+                        </div>
+
+<!-- Mode B: Recording Indicator Overlay -->
+                        <div id="recording-overlay" class="absolute top-4 left-4 z-[20] hidden bg-red-600/90 text-white text-[10px] font-bold px-3 py-1 rounded-full items-center gap-1.5 shadow-lg tracking-wider uppercase">
+                            <span class="w-2.5 h-2.5 rounded-full bg-white recording-pulse"></span>
+                            Recording Live (<span id="recording-timer">00:00</span>)
+                        </div>
+
+<!-- Unified HTML5 Capture Element -->
+                        <div id="reader" class="w-full h-full object-cover"></div>
+                    </div>
+
+<!-- Idle Screen Prompt -->
+                    <div id="idle-overlay" class="absolute inset-0 bg-slate-950 z-[30] flex flex-col items-center justify-center p-6 text-center">
+                        <div class="w-16 h-16 bg-slate-900 rounded-2xl border border-slate-800 flex items-center justify-center mb-4 text-indigo-400">
+                            <i data-lucide="scan-face" class="w-8 h-8"></i>
+                        </div>
+                        <h3 class="text-white font-semibold text-lg mb-1">Scanner Engine Standby</h3>
+                        <p class="text-slate-400 text-xs max-w-sm mb-6">Initialize the camera system to scan customer codes or capture customized 4K photos & videos with active live view template overlays.</p>
+                        <button onclick="startScanning()" class="px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-lg shadow-indigo-950/30 transition-all transform active:scale-95 flex items-center gap-2">
+                            <i data-lucide="power" class="w-4 h-4"></i>
+                            Launch Camera Engine
+                        </button>
+                    </div>
+                </div>
+
+<!-- Template Selection Deck -->
+                <div class="bg-slate-900 border-t border-slate-850 p-4 space-y-4">
+                    <div>
+                        <span class="text-[10px] font-bold uppercase text-indigo-400 tracking-wider block mb-2">Select Capture Template Frame:</span>
+                        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2" id="template-selector-deck">
+                            <button onclick="selectActiveTemplate('none')" id="tpl-btn-none" class="px-2 py-2 bg-indigo-600 border border-indigo-500 rounded-xl text-xs font-bold text-white transition-all text-center">
+                                None
+                            </button>
+                            <button onclick="selectActiveTemplate('vip')" id="tpl-btn-vip" class="px-2 py-2 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-300 transition-all text-center flex flex-col items-center gap-1">
+                                <span class="text-[10px] text-amber-400 font-bold uppercase">VIP Guest</span>
+                            </button>
+                            <button onclick="selectActiveTemplate('cyber')" id="tpl-btn-cyber" class="px-2 py-2 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-300 transition-all text-center flex flex-col items-center gap-1">
+                                <span class="text-[10px] text-cyan-400 font-bold uppercase">Cyberpunk</span>
+                            </button>
+                            <button onclick="selectActiveTemplate('retro')" id="tpl-btn-retro" class="px-2 py-2 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-300 transition-all text-center flex flex-col items-center gap-1">
+                                <span class="text-[10px] text-orange-400 font-bold uppercase">Polaroid</span>
+                            </button>
+                            <button onclick="selectActiveTemplate('party')" id="tpl-btn-party" class="px-2 py-2 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-300 transition-all text-center flex flex-col items-center gap-1">
+                                <span class="text-[10px] text-emerald-400 font-bold uppercase">Party Vibe</span>
+                            </button>
+                            <!-- Custom Uploaded Template Option -->
+                            <button onclick="triggerTemplateUpload()" id="tpl-btn-custom" class="px-2 py-2 bg-slate-950 border border-dashed border-slate-700 hover:border-indigo-500 rounded-xl text-xs font-semibold text-slate-300 transition-all text-center flex flex-col items-center justify-center gap-1">
+                                <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-400"></i>
+                                <span id="custom-tpl-label" class="text-[10px] text-indigo-400 font-bold uppercase">Import PNG</span>
+                            </button>
+                        </div>
+                        <input type="file" id="custom-template-input" class="hidden" accept="image/png" onchange="handleCustomTemplateUpload(event)">
+                    </div>
+
+<!-- 4K Media Dimensions Setup -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-800 pt-3">
+                        <!-- Photo print size selector -->
+                        <div>
+                            <span class="text-[10px] font-bold uppercase text-indigo-400 tracking-wider block mb-2 flex items-center gap-1">
+                                <i data-lucide="image" class="w-3.5 h-3.5"></i> Photo Print Size (4K Output)
+                            </span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="photo-size-select" class="w-full bg-slate-950 border border-slate-800 text-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:border-indigo-500">
+                                    <option value="4r_landscape">4R Landscape (6"x4" - 3840 x 2560)</option>
+                                    <option value="4r_portrait">4R Portrait (4"x6" - 2560 x 3840)</option>
+                                    <option value="6r_landscape" selected>6R Landscape (8"x6" - 3840 x 2880)</option>
+                                    <option value="6r_portrait">6R Portrait (6"x8" - 2880 x 3840)</option>
+                                </select>
+                            </div>
+                        </div>
+
+<!-- Video aspect format selector -->
+                        <div>
+                            <span class="text-[10px] font-bold uppercase text-indigo-400 tracking-wider block mb-2 flex items-center gap-1">
+                                <i data-lucide="video" class="w-3.5 h-3.5"></i> Video Orientation (4K Aspect)
+                            </span>
+                            <div class="grid grid-cols-2 gap-2">
+                                <button onclick="setVideoOrientation('horizontal')" id="video-orient-horizontal" class="py-2 px-3 bg-indigo-600 border border-indigo-500 text-white rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5">
+                                    <i data-lucide="monitor" class="w-3.5 h-3.5"></i> Horizontal (16:9)
+                                </button>
+                                <button onclick="setVideoOrientation('vertical')" id="video-orient-vertical" class="py-2 px-3 bg-slate-950 border border-slate-800 text-slate-400 rounded-xl text-xs font-semibold transition-all text-center flex items-center justify-center gap-1.5">
+                                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i> Vertical (9:16)
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+<!-- Live Controllers -->
+                <div class="p-4 bg-slate-950 border-t border-slate-800 flex flex-col md:flex-row gap-3">
+                    <button id="toggle-scan-btn" onclick="toggleScanningState()" class="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="camera" class="w-4 h-4"></i>
+                        <span>Start Camera Scanner</span>
+                    </button>
+                    <button onclick="toggleManualInput()" class="py-3 px-4 bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-750 font-semibold rounded-xl transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="keyboard" class="w-4 h-4 text-slate-400"></i>
+                        <span>Manual Folder Code</span>
+                    </button>
+                </div>
+            </div>
+
+<!-- Manual Entry / Folder Creation Drawer -->
+            <div id="manual-input-card" class="bg-slate-950 rounded-2xl border border-slate-800 shadow-xl p-5 hidden animate-[slideDown_0.2s_ease-out]">
+                <h3 class="text-xs font-bold text-indigo-400 mb-3 uppercase tracking-wider flex items-center gap-2">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
+                    Direct Registration Folder Creation
+                </h3>
+                <div class="flex gap-2">
+                    <input type="text" id="manual-code-input" placeholder="Type customer code (e.g., WB-9082)..." class="flex-grow bg-slate-900 border border-slate-800 text-white rounded-xl px-4 py-2.5 outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 text-sm">
+                    <button onclick="registerManualCode()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition-all flex items-center gap-2">
+                        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                        Create
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-2">Registers a brand new secure folder folder immediately without requiring a camera scan.</p>
+            </div>
+
+<!-- Media Capture Suite: Active Folder Capture Unit -->
+            <div id="capture-suite-card" class="bg-slate-950 border border-indigo-900/40 rounded-2xl overflow-hidden shadow-xl hidden animate-[fadeIn_0.3s_ease]">
+                <div class="p-4 bg-indigo-950/40 border-b border-indigo-900/30 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="folder-open" class="text-indigo-400 w-5 h-5"></i>
+                        <div>
+                            <span class="text-xs text-indigo-400 block font-bold uppercase tracking-wider">Active Folder Capture Suite</span>
+                            <h4 id="active-folder-title" class="text-sm font-bold text-white tracking-wide font-mono">NO_FOLDER_SELECTED</h4>
+                        </div>
+                    </div>
+                    <button onclick="closeCaptureSuite()" class="p-1.5 hover:bg-slate-800 text-slate-400 hover:text-white rounded-lg transition-colors">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+<div class="p-6 space-y-6">
+                    <!-- Captured Files Hub & Live Stream Capture buttons -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <!-- Left: Live Action Controllers -->
+                        <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 space-y-4 flex flex-col justify-between">
+                            <div>
+                                <h5 class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-2">Capture Live Media</h5>
+                                <p class="text-xs text-slate-500 leading-relaxed">Save direct physical high-definition captures and videos directly into this customer's locked folder with active templates burnt directly into files.</p>
+                            </div>
+
+<div class="grid grid-cols-2 gap-3">
+                                <button onclick="triggerPhotoCapture()" class="py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-2 shadow-md">
+                                    <i data-lucide="camera" class="w-5 h-5"></i>
+                                    Capture 4K Photo
+                                </button>
+                                <button id="capture-video-btn" onclick="toggleVideoCapture()" class="py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-2 shadow-md">
+                                    <i id="record-btn-icon" data-lucide="video" class="w-5 h-5"></i>
+                                    <span id="record-btn-text">Record 4K Video</span>
+                                </button>
+                            </div>
+                        </div>
+
+<!-- Right: Folder Quick Stats -->
+                        <div class="bg-slate-900 p-5 rounded-xl border border-slate-800 flex flex-col justify-between">
+                            <div>
+                                <h5 class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-3">Folder Asset Metrics</h5>
+                                <div class="grid grid-cols-2 gap-2 text-center">
+                                    <div class="bg-slate-950 p-3 rounded-lg border border-slate-850">
+                                        <span class="text-xl font-bold block text-emerald-400" id="suite-photo-count">0</span>
+                                        <span class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">Photos</span>
+                                    </div>
+                                    <div class="bg-slate-950 p-3 rounded-lg border border-slate-850">
+                                        <span class="text-xl font-bold block text-red-400" id="suite-video-count">0</span>
+                                        <span class="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">Videos</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-tight mt-3">These media assets will instantly show up on the client's personalized, locked interface when they scan their code.</p>
+                        </div>
+                    </div>
+
+<!-- Internal Folder Gallery Preview -->
+                    <div>
+                        <h5 class="text-xs font-bold uppercase text-slate-400 tracking-wider mb-3">Assets currently in folder</h5>
+                        <div id="suite-gallery-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 max-h-[220px] overflow-y-auto custom-scrollbar p-1">
+                            <!-- Injected Dynamically -->
+                            <div class="col-span-full text-center py-6 text-slate-600 text-xs italic">
+                                Folder is currently empty. Start capturing above!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+<!-- RIGHT PANELS: Dashboard, Folders & Logs (Col 5) -->
+        <div class="lg:col-span-5 flex flex-col gap-6">
+
+<!-- Quick Dashboard Counters -->
+            <div class="grid grid-cols-2 gap-4">
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-850 shadow-md flex flex-col">
+                    <span class="text-[10px] font-bold uppercase text-indigo-400 tracking-widest">Active Folders</span>
+                    <span id="stat-folders" class="text-3xl font-extrabold text-white mt-1">0</span>
+                    <span class="text-[10px] text-emerald-500 font-bold mt-1.5 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        Directories Ready
+                    </span>
+                </div>
+                <div class="bg-slate-950 p-4 rounded-2xl border border-slate-850 shadow-md flex flex-col">
+                    <span class="text-[10px] font-bold uppercase text-indigo-400 tracking-widest">Saved Assets</span>
+                    <span id="stat-total-media" class="text-3xl font-extrabold text-indigo-500 mt-1">0</span>
+                    <span class="text-[10px] text-slate-400 font-bold mt-1.5 flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+                        Photos & Videos
+                    </span>
+                </div>
+            </div>
+
+<!-- Local Drive Sync Console -->
+            <div class="bg-slate-950 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col p-5 space-y-3">
+                <div class="flex justify-between items-center">
+                    <h3 class="font-bold text-white text-xs uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="hard-drive" class="w-4 h-4 text-indigo-500"></i>
+                        Local Drive Sync Console
+                    </h3>
+                    <span id="sync-status-badge" class="px-2.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-900 border border-slate-800 text-slate-400">Offline</span>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                    Map a local folder directory. Captures auto-save to subdirectories instantly. Drop images or edits locally to live-sync to the client portal in real-time.
+                </p>
+                <div class="flex items-center gap-2">
+                    <button onclick="connectLocalFolder()" class="flex-1 py-2.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 shadow-md">
+                        <i data-lucide="link" class="w-3.5 h-3.5"></i>
+                        <span id="connect-folder-btn-text">Connect Local Drive</span>
+                    </button>
+                    <button id="force-sync-btn" onclick="triggerManualReconciliation()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-750 text-slate-300 font-semibold rounded-xl text-xs transition-all flex items-center justify-center gap-1.5 hidden shadow-sm">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        Sync Now
+                    </button>
+                </div>
+                <div id="connected-folder-name" class="text-[10px] text-indigo-400 font-mono hidden truncate border border-slate-900 bg-slate-950/60 p-2 rounded-lg">
+                    Drive: ""
+                </div>
+            </div>
+
+<!-- Folders Directory Panel -->
+            <div class="bg-slate-950 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col">
+                <div class="p-4 bg-slate-900 border-b border-slate-800 flex justify-between items-center">
+                    <h3 class="font-bold text-white text-xs uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="folders" class="w-4 h-4 text-indigo-500"></i>
+                        Fodegrafband Directories
+                    </h3>
+                </div>
+
+<div class="p-3 bg-slate-900 border-b border-slate-800">
+                    <input type="text" id="directory-search" oninput="filterDirectory()" placeholder="Filter directories..." class="w-full bg-slate-950 border border-slate-800 text-white rounded-lg px-3 py-1.5 outline-none text-xs focus:border-indigo-500">
+                </div>
+
+<!-- Folders List Container -->
+                <div class="overflow-y-auto custom-scrollbar max-h-[300px] min-h-[180px] divide-y divide-slate-900" id="folders-directory-list">
+                    <!-- Injected Dynamically -->
+                    <div class="text-center py-12 text-slate-600 text-xs italic">
+                        No folders configured yet. Click Manual Folder Code or scan back-end codes to start.
+                    </div>
+                </div>
+            </div>
+
+<!-- Historical Log Ledger -->
+            <div class="bg-slate-950 rounded-2xl border border-slate-800 shadow-xl overflow-hidden flex flex-col">
+                <div class="p-4 bg-slate-900 border-b border-slate-800 flex justify-between items-center">
+                    <h3 class="font-bold text-white text-xs uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="history" class="w-4 h-4 text-indigo-500"></i>
+                        Session Logs
+                    </h3>
+                    <div class="flex gap-1">
+                        <button onclick="promptResetSession()" class="p-1 text-red-500 hover:text-red-400 hover:bg-red-950/20 rounded transition-all" title="Reset Storage Engine">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+<!-- Scrollable Log list -->
+                <div class="flex-grow overflow-y-auto custom-scrollbar max-h-[160px] text-xs">
+                    <table class="w-full text-left">
+                        <thead class="sticky top-0 bg-slate-900 border-b border-slate-800 text-slate-400 font-semibold uppercase text-[10px]">
+                            <tr>
+                                <th class="px-4 py-2">Action / Target</th>
+                                <th class="px-4 py-2">Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-rows" class="divide-y divide-slate-900">
+                            <tr id="empty-history-row">
+                                <td colspan="2" class="text-center py-6 text-slate-600 italic">No activity yet.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+</div>
+    </main>
+
+<!-- ========================================== -->
+    <!-- PORTAL 2: CUSTOMER PORTAL GALLERY          -->
+    <!-- ========================================== -->
+    <main id="customer-portal" class="max-w-4xl w-full mx-auto p-4 md:p-6 lg:p-8 flex-grow flex flex-col justify-center items-center hidden">
+
+<!-- STEP A: Secure Login Entry Screen -->
+        <div id="customer-auth-screen" class="w-full max-w-md bg-slate-950 border border-slate-800 rounded-3xl p-8 text-center space-y-6 shadow-2xl">
+            <div class="w-16 h-16 bg-indigo-950 border border-indigo-900/50 rounded-full flex items-center justify-center mx-auto text-indigo-400 shadow-inner">
+                <i data-lucide="key-round" class="w-7 h-7"></i>
+            </div>
+
+<div class="space-y-2">
+                <h2 class="text-xl font-bold text-white tracking-wide">Enter Private Media Vault</h2>
+                <p class="text-slate-400 text-xs">Secure view-only login. Scan your personal Fodegrafband barcode or type the numeric registration code printed on your band to view your personal assets.</p>
+            </div>
+
+<!-- Scan Button for Client -->
+            <button onclick="startCustomerPortalScan()" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm transition-all shadow-lg flex items-center justify-center gap-2">
+                <i data-lucide="scan-barcode" class="w-5 h-5"></i>
+                Scan Fodegrafband Code
+            </button>
+
+<div class="flex items-center gap-3 text-slate-700 my-4">
+                <div class="h-px bg-slate-800 flex-grow"></div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">OR</span>
+                <div class="h-px bg-slate-800 flex-grow"></div>
+            </div>
+
+<!-- Manual input -->
+            <div class="space-y-3">
+                <input type="text" id="customer-vault-code" placeholder="Enter Registration Code (e.g. FGB-9082)" class="w-full text-center tracking-wider bg-slate-900 border border-slate-800 text-white font-mono rounded-xl px-4 py-3 outline-none focus:border-indigo-500 text-sm">
+                <button onclick="unlockCustomerVault()" class="w-full py-3 bg-slate-800 hover:bg-slate-750 text-slate-200 font-bold rounded-xl text-xs tracking-wider uppercase transition-all">
+                    Unlock Private Gallery
+                </button>
+            </div>
+        </div>
+
+<!-- STEP B: Personal Media Gallery View (VIEW ONLY) -->
+        <div id="customer-gallery-screen" class="w-full space-y-6 hidden animate-[fadeIn_0.4s_ease-out]">
+            <!-- Welcome Header -->
+            <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xs text-indigo-400 font-bold uppercase tracking-wider block">Validated Secure Session</span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    </div>
+                    <h2 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                        <i data-lucide="badge-check" class="text-emerald-500 w-5 h-5"></i>
+                        Fodegrafband Code: <span id="customer-active-code" class="font-mono text-indigo-300">FGB-0000</span>
+                    </h2>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="downloadAllCustomerMedia()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-md transition-all">
+                        <i data-lucide="download-cloud" class="w-4 h-4"></i>
+                        Download All
+                    </button>
+                    <button onclick="exitCustomerVault()" class="px-4 py-2 bg-slate-800 hover:bg-slate-750 text-slate-300 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        Exit Gallery
+                    </button>
+                </div>
+            </div>
+
+<!-- Customer Photo Walls -->
+            <div class="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-4">
+                <div class="flex justify-between items-center border-b border-slate-850 pb-4">
+                    <h3 class="text-sm font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                        <i data-lucide="images" class="text-indigo-400 w-4 h-4"></i>
+                        Your Media Feed
+                    </h3>
+                    <span id="customer-media-count" class="text-xs bg-slate-900 border border-slate-800 text-indigo-300 px-2.5 py-1 rounded-full font-bold">0 Items</span>
+                </div>
+
+<!-- Media Gallery Grid viewport -->
+                <div id="customer-media-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
+                    <!-- Injected Dynamically -->
+                    <div class="col-span-full text-center py-20 text-slate-500 space-y-2">
+                        <i data-lucide="ghost" class="w-10 h-10 mx-auto text-slate-700"></i>
+                        <h4 class="font-bold text-white">Your gallery is currently empty</h4>
+                        <p class="text-xs max-w-xs mx-auto text-slate-400">Ask staff members to register photos and video clips onto your band number!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+<!-- Global App Footer -->
+    <footer class="bg-slate-950 border-t border-slate-850 py-4 px-6 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div class="flex items-center gap-1">
+                <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-indigo-500"></i>
+                Local Sandboxed File System: <strong class="text-slate-400" id="db-size-label">0 Bytes stored</strong>
+            </div>
+            <div>
+                © 2026 Fodegrafband Pro Core Engine. Secure Sandboxed Client Database.
+            </div>
+        </div>
+    </footer>
+
+<!-- Confirm Dialog Custom Modal -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-950/65 z-50 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl max-w-sm w-full p-6 text-center transform transition-all scale-95 animate-[scaleIn_0.2s_ease-out]">
+            <div class="w-12 h-12 bg-red-950/40 text-red-500 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-900/30">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-base font-bold text-white mb-2">Wipe Storage Database?</h3>
+            <p class="text-xs text-slate-400 mb-6 leading-relaxed">This will permanently delete all customer folders, registered wristbands, captured photos, and recorded video files. This can not be undone.</p>
+            <div class="flex gap-2">
+                <button onclick="toggleConfirmModal(false)" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-750 text-slate-200 font-semibold rounded-xl text-sm transition-all">Cancel</button>
+                <button onclick="executeResetSession()" class="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl text-sm transition-all">Delete Database</button>
+            </div>
+        </div>
+    </div>
+
+<!-- Quick Scan Code Capture Custom Modal (Specifically for customers accessing their portal) -->
+    <div id="customer-scan-modal" class="fixed inset-0 bg-slate-950/90 z-50 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden shadow-2xl max-w-md w-full relative">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center bg-slate-950">
+                <h3 class="text-xs font-bold uppercase tracking-widest text-indigo-400 flex items-center gap-1.5">
+                    <i data-lucide="scan-face" class="w-4 h-4"></i>
+                    Scan Personal Code
+                </h3>
+                <button onclick="stopCustomerPortalScan()" class="text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="aspect-square relative bg-black">
+                <div class="absolute inset-0 z-10 pointer-events-none flex items-center justify-center">
+                    <div class="w-48 h-48 border-2 border-indigo-500 rounded-2xl relative">
+                        <div class="absolute -top-1 -left-1 w-4 h-4 border-t-4 border-l-4 border-indigo-400"></div>
+                        <div class="absolute -top-1 -right-1 w-4 h-4 border-t-4 border-r-4 border-indigo-400"></div>
+                        <div class="absolute -bottom-1 -left-1 w-4 h-4 border-b-4 border-l-4 border-indigo-400"></div>
+                        <div class="absolute -bottom-1 -right-1 w-4 h-4 border-b-4 border-r-4 border-indigo-400"></div>
+                        <div class="absolute left-1/2 -translate-x-1/2 w-11/12 h-[2px] bg-red-500 laser-line"></div>
+                    </div>
+                </div>
+                <div id="customer-reader" class="w-full h-full object-cover"></div>
+            </div>
+            <div class="p-4 bg-slate-950 text-center text-xs text-slate-400">
+                Position your barcode inside the frame to unlock your directory automatically.
+            </div>
+        </div>
+    </div>
+
+<!-- Customer Session Security Timeout Modal -->
+    <div id="customer-timeout-modal" class="fixed inset-0 bg-slate-950/80 z-50 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl animate-[scaleIn_0.2s_ease-out]">
+            <div class="w-12 h-12 bg-amber-500/20 text-amber-500 rounded-full flex items-center justify-center mx-auto">
+                <i data-lucide="timer" class="w-6 h-6 animate-pulse"></i>
+            </div>
+            <h3 class="text-base font-bold text-white">Inactivity Security Alert</h3>
+            <p class="text-xs text-slate-400 leading-relaxed">You have been viewing this folder for 5 minutes. For your privacy, this viewing session will expire shortly.</p>
+            <div class="text-xs font-bold text-indigo-400 uppercase tracking-widest bg-slate-950/80 py-2 rounded-lg border border-slate-850">
+                Auto-exiting in: <span id="timeout-countdown" class="font-mono text-sm text-white">30</span>s
+            </div>
+            <div class="flex gap-2">
+                <button onclick="exitCustomerVault()" class="flex-1 py-2.5 bg-slate-800 hover:bg-slate-750 text-slate-300 font-semibold rounded-xl text-xs uppercase tracking-wider transition-all">Exit Now</button>
+                <button onclick="customerExtendSession()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg shadow-indigo-950/20">Continue</button>
+            </div>
+        </div>
+    </div>
+
+<!-- Pop up Notifications (Toasts) -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+<!-- Main Controller Logic script -->
+    <script>
+        // ==========================================
+        // INDEXEDDB ENGINE - HIGH VOLUME BLOB STORAGE
+        // ==========================================
+        const DB_NAME = "WristbandMediaDatabase";
+        const DB_VERSION = 1;
+        let db = null;
+
+        function initDatabase() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                
+                request.onupgradeneeded = (e) => {
+                    const dbInstance = e.target.result;
+                    // Object Store for folders and direct files
+                    if (!dbInstance.objectStoreNames.contains("folders")) {
+                        dbInstance.createObjectStore("folders", { keyPath: "code" });
+                    }
+                    if (!dbInstance.objectStoreNames.contains("media")) {
+                        const mediaStore = dbInstance.createObjectStore("media", { keyPath: "id", autoIncrement: true });
+                        mediaStore.createIndex("folderCode", "folderCode", { unique: false });
+                    }
+                    // Config store to save folder handle mappings securely
+                    if (!dbInstance.objectStoreNames.contains("config")) {
+                        dbInstance.createObjectStore("config", { keyPath: "key" });
+                    }
+                };
+
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    resolve(db);
+                };
+
+                request.onerror = (e) => {
+                    console.error("IndexedDB Open Error", e);
+                    reject(e);
+                };
+            });
+        }
+
+        // Database transaction helper tasks
+        function getAllFoldersFromDB() {
+            return new Promise((resolve) => {
+                const tx = db.transaction("folders", "readonly");
+                const store = tx.objectStore("folders");
+                const req = store.getAll();
+                req.onsuccess = () => resolve(req.result || []);
+            });
+        }
+
+        function createFolderInDB(code) {
+            return new Promise((resolve) => {
+                const tx = db.transaction("folders", "readwrite");
+                const store = tx.objectStore("folders");
+                const timestamp = new Date();
+                const folderObj = { code, timestamp };
+                
+                store.put(folderObj);
+                tx.oncomplete = async () => {
+                    calculateDatabaseSize();
+                    // AUTO CREATE LOCAL SUB-DIRECTORY IF MOUNTED
+                    await createLocalSubdirectory(code);
+                    resolve(folderObj);
+                };
+            });
+        }
+
+        function deleteFolderFromDB(code) {
+            return new Promise((resolve) => {
+                const tx = db.transaction(["folders", "media"], "readwrite");
+                tx.objectStore("folders").delete(code);
+                
+                // Clear out media objects linked to this key too
+                const mediaStore = tx.objectStore("media");
+                const index = mediaStore.index("folderCode");
+                const request = index.openCursor(IDBKeyRange.only(code));
+                
+                request.onsuccess = (e) => {
+                    const cursor = e.target.result;
+                    if (cursor) {
+                        cursor.delete();
+                        cursor.continue();
+                    }
+                };
+                
+                tx.oncomplete = () => {
+                    calculateDatabaseSize();
+                    resolve();
+                };
+            });
+        }
+
+        function saveMediaToDB(folderCode, fileBlob, mimeType, filename) {
+            return new Promise((resolve) => {
+                const tx = db.transaction("media", "readwrite");
+                const store = tx.objectStore("media");
+                const entry = {
+                    folderCode,
+                    fileBlob,
+                    mimeType,
+                    filename,
+                    timestamp: new Date()
+                };
+                store.add(entry);
+                tx.oncomplete = () => {
+                    calculateDatabaseSize();
+                    resolve(entry);
+                };
+            });
+        }
+
+        // Helper function: get media linked to a Fodegrafband code
+        function getMediaForFolder(folderCode) {
+            return new Promise((resolve) => {
+                const tx = db.transaction("media", "readonly");
+                const store = tx.objectStore("media");
+                const index = store.index("folderCode");
+                const request = index.getAll(IDBKeyRange.only(folderCode));
+                request.onsuccess = () => resolve(request.result || []);
+            });
+        }
+
+        function getAllMediaCount() {
+            return new Promise((resolve) => {
+                const tx = db.transaction("media", "readonly");
+                const store = tx.objectStore("media");
+                const req = store.count();
+                req.onsuccess = () => resolve(req.result);
+            });
+        }
+
+        // Config Store persistence helper tasks
+        function saveConfigToDB(key, val) {
+            return new Promise((resolve) => {
+                const tx = db.transaction("config", "readwrite");
+                const store = tx.objectStore("config");
+                store.put({ key, val });
+                tx.oncomplete = () => resolve();
+            });
+        }
+
+        function getConfigFromDB(key) {
+            return new Promise((resolve) => {
+                try {
+                    const tx = db.transaction("config", "readonly");
+                    const store = tx.objectStore("config");
+                    const req = store.get(key);
+                    req.onsuccess = () => resolve(req.result ? req.result.val : null);
+                    req.onerror = () => resolve(null);
+                } catch (e) {
+                    resolve(null);
+                }
+            });
+        }
+
+        // Estimates total space inside Local IndexedDB for operational display
+        function calculateDatabaseSize() {
+            if (!navigator.storage || !navigator.storage.estimate) return;
+            navigator.storage.estimate().then(estimate => {
+                const sizeLabel = document.getElementById('db-size-label');
+                const bytesUsed = estimate.usage || 0;
+                if (bytesUsed < 1024) {
+                    sizeLabel.textContent = `${bytesUsed} Bytes stored`;
+                } else if (bytesUsed < 1048576) {
+                    sizeLabel.textContent = `${(bytesUsed / 1024).toFixed(1)} KB stored`;
+                } else {
+                    sizeLabel.textContent = `${(bytesUsed / 1048576).toFixed(1)} MB stored`;
+                }
+            });
+        }
+
+        // ==========================================
+        // APPLICATION RUNTIME STATE
+        // ==========================================
+        let isScannerRunning = false;
+        let html5QrCode = null;
+        let customerQrCode = null;
+        let activePortal = "operator"; // "operator" or "customer"
+        let activeFolderCode = null; // Currently selected Fodegrafband folder
+        let cameraStream = null; // Captures active camera streaming feed for taking photo/video
+        let mediaRecorder = null; // API instance to capture HTML Media video segments
+        let recordedChunks = []; // Aggregated video frames container
+        let videoRecordingStartTime = null;
+        let videoTimerInterval = null;
+        let selectedTemplate = 'none'; // 'none' | 'vip' | 'cyber' | 'retro' | 'party' | 'custom'
+        let canvasRenderLoopId = null; // Animating state for recording frame processor
+        let customTemplateImage = null; // Store custom PNG image object loaded from device
+        let currentVideoOrientation = 'horizontal'; // 'horizontal' (16:9) | 'vertical' (9:16)
+
+        // Local Drive Mounting Configuration State
+        let localDirHandle = null;
+        let localSyncIntervalId = null;
+
+        // Customer Session Timing & Auto-Timeout Guards (5 mins viewport restriction)
+        let customerSessionTimer = null;
+        let customerCountdownInterval = null;
+        const CUSTOMER_TIMEOUT_MS = 5 * 60 * 1000; // Exact 5 minutes
+        const TIMEOUT_WARN_COUNTDOWN_SEC = 30; // 30 seconds answer buffer
+
+        // DOM elements cache
+        const cameraStatusIndicator = document.getElementById('camera-status-indicator');
+        const cameraStatusText = document.getElementById('camera-status-text');
+        const cameraSelect = document.getElementById('camera-select');
+        const idleOverlay = document.getElementById('idle-overlay');
+        const toggleScanBtn = document.getElementById('toggle-scan-btn');
+        const manualInputCard = document.getElementById('manual-input-card');
+        const manualCodeInput = document.getElementById('manual-code-input');
+        const foldersDirectoryList = document.getElementById('folders-directory-list');
+        const historyRows = document.getElementById('history-rows');
+        const emptyHistoryRow = document.getElementById('empty-history-row');
+        const statFolders = document.getElementById('stat-folders');
+        const statTotalMedia = document.getElementById('stat-total-media');
+
+        // Capture Suite Panel
+        const captureSuiteCard = document.getElementById('capture-suite-card');
+        const activeFolderTitle = document.getElementById('active-folder-title');
+        const suitePhotoCountLabel = document.getElementById('suite-photo-count');
+        const suiteVideoCountLabel = document.getElementById('suite-video-count');
+        const suiteGalleryGrid = document.getElementById('suite-gallery-grid');
+        const recordingOverlay = document.getElementById('recording-overlay');
+        const recordingTimer = document.getElementById('recording-timer');
+        const liveTemplateContainer = document.getElementById('live-template-container');
+        const viewfinderWrapper = document.getElementById('viewfinder-wrapper');
+
+        // Web Audio Synthesizer Beep
+        function triggerBeep() {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                oscillator.type = 'sine';
+                oscillator.frequency.value = 1100;
+                gainNode.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + 0.1);
+            } catch (err) {
+                console.warn("Audio Context init blocked:", err);
+            }
+        }
+
+        // Haptic Vibration Response
+        function triggerHaptic() {
+            if (navigator.vibrate) {
+                navigator.vibrate([100]);
+            }
+        }
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', async () => {
+            // Apply Lucide SVG Vectors
+            lucide.createIcons();
+
+            // Run Storage Layer Initialization
+            await initDatabase();
+            calculateDatabaseSize();
+            syncDirectoryView();
+
+            // Attempt to restore local directory sync handle
+            await attemptAutoRestoreLocalFolder();
+
+            // Setup Barcode Engines
+            try {
+                html5QrCode = new Html5Qrcode("reader");
+                const devices = await Html5Qrcode.getCameras();
+                if (devices && devices.length > 0) {
+                    cameraSelect.innerHTML = '';
+                    devices.forEach((device) => {
+                        const opt = document.createElement('option');
+                        opt.value = device.id;
+                        opt.textContent = device.label || `Lens ${cameraSelect.children.length + 1}`;
+                        cameraSelect.appendChild(opt);
+                    });
+                    cameraSelect.disabled = false;
+                } else {
+                    cameraSelect.innerHTML = '<option value="">No Camera Found</option>';
+                }
+            } catch (err) {
+                console.warn("Camera enumeration failure:", err);
+                cameraSelect.innerHTML = '<option value="">Camera Blocked</option>';
+            }
+        });
+
+        // Portal Switch Controller Logic
+        function switchPortal(portal) {
+            activePortal = portal;
+            
+            // UI Toggle States
+            const operatorBtn = document.getElementById('nav-operator-btn');
+            const customerBtn = document.getElementById('nav-customer-btn');
+            const operatorPort = document.getElementById('operator-portal');
+            const customerPort = document.getElementById('customer-portal');
+
+            if (portal === 'operator') {
+                operatorBtn.className = "px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 bg-indigo-600 text-white shadow-sm";
+                customerBtn.className = "px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-white";
+                operatorPort.classList.remove('hidden');
+                customerPort.classList.add('hidden');
+                
+                // Clear any running customer state
+                stopCustomerPortalScan();
+                clearCustomerSessionTimer();
+            } else {
+                customerBtn.className = "px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 bg-indigo-600 text-white shadow-sm";
+                operatorBtn.className = "px-4 py-2 text-xs font-bold rounded-lg transition-all flex items-center gap-2 text-slate-400 hover:text-white";
+                customerPort.classList.remove('hidden');
+                operatorPort.classList.add('hidden');
+                
+                // Clear running staff camera feeds
+                stopScanning();
+                closeCaptureSuite();
+            }
+            
+            // Re-apply Lucide Vectors
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // STAFF BARCODE/QR CAMERA SCANNER
+        // ==========================================
+        function toggleScanningState() {
+            if (isScannerRunning) {
+                stopScanning();
+            } else {
+                startScanning();
+            }
+        }
+
+        async function startScanning() {
+            if (!html5QrCode) return;
+            closeCaptureSuite();
+
+            const selectedCamId = cameraSelect.value;
+            
+            // Request the absolute maximum resolution (up to 4K) from hardware
+            const config = {
+                fps: 30, 
+                qrbox: (width, height) => {
+                    const size = Math.min(width, height) * 0.7;
+                    return { width: size, height: size };
+                },
+                videoConstraints: {
+                    width: { ideal: 3840 },
+                    height: { ideal: 2160 },
+                    facingMode: "environment"
+                }
+            };
+
+            try {
+                idleOverlay.classList.add('hidden');
+                cameraStatusIndicator.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse';
+                cameraStatusText.textContent = 'Scanner Live';
+                toggleScanBtn.className = "flex-grow py-3 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2";
+                toggleScanBtn.innerHTML = '<i data-lucide="scan" class="w-4 h-4"></i><span>Stop Engine</span>';
+                lucide.createIcons();
+                isScannerRunning = true;
+
+                // Hook reference into physical stream
+                const startTarget = selectedCamId ? { deviceId: { exact: selectedCamId } } : { facingMode: "environment" };
+                
+                await html5QrCode.start(
+                    startTarget, 
+                    config, 
+                    (decodedText) => {
+                        handleValidDecode(decodedText);
+                    },
+                    () => { /* Silent loop tracking frame rejection */ }
+                );
+
+                // Cache active webcam stream reference for manual screenshot hooks later
+                const videoEl = document.querySelector('#reader video');
+                if (videoEl && videoEl.srcObject) {
+                    cameraStream = videoEl.srcObject;
+                }
+
+                // Force refresh live template styling and aspect setup
+                applyAspectOrientationStyles();
+                updateLiveTemplatePreview();
+
+            } catch (err) {
+                console.error("Camera Engine Initialization failure:", err);
+                showToast("Hardware lens access error. Try HTTPS or alternative browsers.", "error");
+                stopScanning();
+            }
+        }
+
+        async function stopScanning() {
+            if (!html5QrCode || !isScannerRunning) return;
+
+            try {
+                await html5QrCode.stop();
+            } catch (err) {
+                console.warn("Scan stop warning:", err);
+            }
+
+            idleOverlay.classList.remove('hidden');
+            cameraStatusIndicator.className = 'w-2.5 h-2.5 rounded-full bg-red-500';
+            cameraStatusText.textContent = 'Scanner Offline';
+            toggleScanBtn.className = "flex-grow py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2";
+            toggleScanBtn.innerHTML = '<i data-lucide="camera" class="w-4 h-4"></i><span>Start Scanning</span>';
+            lucide.createIcons();
+            isScannerRunning = false;
+            cameraStream = null;
+
+            // Clear active templates overlay from viewfinder
+            liveTemplateContainer.innerHTML = '';
+        }
+
+        // ==========================================
+        // ASPECT RATIO & INTERACTIVE FORMAT CONTROLS
+        // ==========================================
+        function setVideoOrientation(orientation) {
+            currentVideoOrientation = orientation;
+
+            const horizontalBtn = document.getElementById('video-orient-horizontal');
+            const verticalBtn = document.getElementById('video-orient-vertical');
+
+            if (orientation === 'horizontal') {
+                horizontalBtn.className = "py-2 px-3 bg-indigo-600 border border-indigo-500 text-white rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5";
+                verticalBtn.className = "py-2 px-3 bg-slate-950 border border-slate-800 text-slate-400 rounded-xl text-xs font-semibold transition-all text-center flex items-center justify-center gap-1.5";
+            } else {
+                verticalBtn.className = "py-2 px-3 bg-indigo-600 border border-indigo-500 text-white rounded-xl text-xs font-bold transition-all text-center flex items-center justify-center gap-1.5";
+                horizontalBtn.className = "py-2 px-3 bg-slate-950 border border-slate-800 text-slate-400 rounded-xl text-xs font-semibold transition-all text-center flex items-center justify-center gap-1.5";
+            }
+
+            applyAspectOrientationStyles();
+            updateLiveTemplatePreview();
+        }
+
+        function applyAspectOrientationStyles() {
+            if (!viewfinderWrapper) return;
+
+            if (currentVideoOrientation === 'horizontal') {
+                viewfinderWrapper.style.aspectRatio = "16 / 9";
+                viewfinderWrapper.style.maxWidth = "100%";
+            } else {
+                viewfinderWrapper.style.aspectRatio = "9 / 16";
+                viewfinderWrapper.style.maxWidth = "350px"; // Constrain width for portrait stream
+            }
+        }
+
+        // ==========================================
+        // TEMPLATE OVERLAYS CONFIGURATION ENGINE
+        // ==========================================
+        function selectActiveTemplate(templateId) {
+            selectedTemplate = templateId;
+            
+            // Toggle active styles in selection deck
+            const templates = ['none', 'vip', 'cyber', 'retro', 'party', 'custom'];
+            templates.forEach((id) => {
+                const btn = document.getElementById(`tpl-btn-${id}`);
+                if (btn) {
+                    if (id === templateId) {
+                        btn.className = "px-2 py-2 bg-indigo-600 border border-indigo-500 rounded-xl text-xs font-bold text-white transition-all text-center flex flex-col items-center justify-center gap-1 scale-105 shadow-md";
+                    } else {
+                        btn.className = "px-2 py-2 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl text-xs font-semibold text-slate-400 transition-all text-center flex flex-col items-center justify-center gap-1";
+                        if (id === 'custom') {
+                            btn.className += " border-dashed";
+                        }
+                    }
+                }
+            });
+
+            // Update on-screen Live View immediately
+            updateLiveTemplatePreview();
+        }
+
+        // Trigger native file prompt for local custom PNG templates
+        function triggerTemplateUpload() {
+            document.getElementById('custom-template-input').click();
+        }
+
+        function handleCustomTemplateUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (file.type !== 'image/png') {
+                showToast("Please upload a transparent .png file overlay", "error");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    customTemplateImage = img;
+                    document.getElementById('custom-tpl-label').textContent = "Custom Active";
+                    selectActiveTemplate('custom');
+                    showToast("Custom PNG Template Loaded!", "success");
+                    logActivity("Imported custom PNG template frame from device");
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Updates UI Viewfinder element absolute overlay layer in real time
+        function updateLiveTemplatePreview() {
+            if (!isScannerRunning) {
+                liveTemplateContainer.innerHTML = '';
+                return;
+            }
+
+            // Hide normal target reticle if template is active to avoid visual clutter
+            const scannerLayer = document.getElementById('scanner-visual-layer');
+            if (selectedTemplate !== 'none') {
+                scannerLayer.style.opacity = '0';
+            } else {
+                scannerLayer.style.opacity = '1';
+            }
+
+            // Construct template HTML layout
+            let html = '';
+            if (selectedTemplate === 'vip') {
+                html = `
+                    <div class="absolute inset-4 border-[6px] border-amber-500/80 rounded-2xl flex flex-col justify-between p-4 pointer-events-none font-bold">
+                        <div class="flex justify-between items-start">
+                            <span class="bg-amber-500 text-slate-950 text-[10px] font-black tracking-widest px-2 py-0.5 rounded">VIP ACCESS</span>
+                            <span class="text-amber-400/85 text-[9px] font-bold tracking-wider font-mono font-black">GOLD CLUB</span>
+                        </div>
+                        <div class="text-center font-bold">
+                            <h2 class="text-amber-500 text-lg font-black tracking-widest uppercase drop-shadow">ELEGANT GUEST</h2>
+                            <p class="text-amber-400/90 text-[10px] font-medium tracking-wide">PRIVATE CELEBRATION 2026</p>
+                        </div>
+                    </div>
+                `;
+            } else if (selectedTemplate === 'cyber') {
+                html = `
+                    <div class="absolute inset-0 p-4 flex flex-col justify-between font-mono pointer-events-none">
+                        <div class="flex justify-between items-center text-cyan-400/80 text-[10px]">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-500 animate-pulse"></span> REC SYSTEM: LIVE</span>
+                            <span>SYS_v4.88</span>
+                        </div>
+                        <!-- Crosshair visual target -->
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <div class="w-16 h-16 border border-cyan-400/40 rounded-full relative flex items-center justify-center">
+                                <div class="w-1.5 h-1.5 bg-cyan-400 rounded-full"></div>
+                                <span class="absolute -top-3 text-[8px] text-cyan-400/60">TGT_LOCK</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-end text-cyan-400/80 text-[9px]">
+                            <span>SHUTTER: 1/250s</span>
+                            <span class="text-right">FGB_DIR / ${activeFolderCode || 'UNRESOLVED'}</span>
+                        </div>
+                    </div>
+                `;
+            } else if (selectedTemplate === 'retro') {
+                html = `
+                    <div class="absolute inset-0 flex flex-col justify-end p-6 pointer-events-none bg-indigo-900/10 mix-blend-color-burn">
+                        <div class="bg-white/95 text-slate-900 p-3 shadow-2xl rounded-lg max-w-[190px] rotate-[-2deg] border border-slate-200">
+                            <p class="text-[9px] font-bold text-slate-400 uppercase font-mono tracking-widest">EVENT SNAPSHOT</p>
+                            <h4 class="text-xs font-bold text-slate-800 tracking-wide font-mono mt-0.5">${activeFolderCode || 'LIVE UNIT'}</h4>
+                            <span class="text-[8px] text-slate-500 font-bold block mt-1">${new Date().toLocaleDateString()}</span>
+                        </div>
+                    </div>
+                `;
+            } else if (selectedTemplate === 'party') {
+                html = `
+                    <div class="absolute inset-4 border-[4px] border-emerald-400/60 rounded-2xl flex flex-col justify-between p-4 pointer-events-none">
+                        <div class="flex justify-between">
+                            <span class="text-emerald-400 text-xl">🎉</span>
+                            <span class="text-emerald-400 text-xl">✨</span>
+                        </div>
+                        <div class="flex justify-between items-end">
+                            <span class="text-emerald-400 text-xl">🎸</span>
+                            <span class="bg-emerald-500 text-slate-950 font-black tracking-wide text-[9px] px-2 py-0.5 rounded">CELEBRATE LIVE!</span>
+                            <span class="text-emerald-400 text-xl">🍻</span>
+                        </div>
+                    </div>
+                `;
+            } else if (selectedTemplate === 'custom' && customTemplateImage) {
+                html = `
+                    <div class="absolute inset-0 pointer-events-none z-[15] flex items-center justify-center">
+                        <img src="${customTemplateImage.src}" class="w-full h-full object-fill opacity-90">
+                    </div>
+                `;
+            }
+
+            liveTemplateContainer.innerHTML = html;
+        }
+
+        // Draws selected templates directly onto canvas frame buffers at native 4K resolutions
+        function drawTemplateToCanvas(ctx, width, height) {
+            if (selectedTemplate === 'none') return;
+
+            // Handle Custom PNG Overlay Drawing first
+            if (selectedTemplate === 'custom' && customTemplateImage) {
+                ctx.drawImage(customTemplateImage, 0, 0, width, height);
+                return;
+            }
+
+            ctx.save();
+
+            if (selectedTemplate === 'vip') {
+                // Outer gold double frame border line
+                ctx.strokeStyle = "rgba(245, 158, 11, 0.85)"; // Amber 500
+                ctx.lineWidth = Math.min(width, height) * 0.02;
+                ctx.strokeRect(40, 40, width - 80, height - 80);
+
+                ctx.strokeStyle = "rgba(251, 191, 36, 0.75)"; // Amber 400
+                ctx.lineWidth = 4;
+                ctx.strokeRect(60, 60, width - 120, height - 120);
+
+                // VIP Badge Top Label
+                ctx.fillStyle = "#f59e0b";
+                const badgeWidth = 240;
+                const badgeHeight = 60;
+                ctx.fillRect(80, 80, badgeWidth, badgeHeight);
+
+                ctx.fillStyle = "#0f172a"; // Slate 900 text
+                ctx.font = "900 24px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("VIP ACCESS", 80 + badgeWidth / 2, 80 + badgeHeight / 2);
+
+                // Bottom Elegant Text Box
+                ctx.fillStyle = "#f59e0b";
+                ctx.font = "bold 52px sans-serif";
+                ctx.textAlign = "center";
+                ctx.fillText("ELEGANT GUEST", width / 2, height - 150);
+
+                ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+                ctx.font = "normal 32px sans-serif";
+                ctx.fillText("PRIVATE CELEBRATION 2026", width / 2, height - 90);
+
+            } else if (selectedTemplate === 'cyber') {
+                // Futuristic neon HUD frames
+                ctx.strokeStyle = "rgba(34, 211, 238, 0.75)"; // Cyan 400
+                ctx.lineWidth = 4;
+
+                // Center crosshair circles
+                ctx.beginPath();
+                ctx.arc(width / 2, height / 2, 90, 0, 2 * Math.PI);
+                ctx.stroke();
+
+                ctx.fillStyle = "rgba(34, 211, 238, 1)";
+                ctx.beginPath();
+                ctx.arc(width / 2, height / 2, 8, 0, 2 * Math.PI);
+                ctx.fill();
+
+                // Target Lock Ticker text
+                ctx.fillStyle = "rgba(34, 211, 238, 0.75)";
+                ctx.font = "bold 22px monospace";
+                ctx.textAlign = "center";
+                ctx.fillText("TGT_LOCK", width / 2, (height / 2) - 110);
+
+                // Corner bracket layouts
+                const bLength = 80;
+                ctx.lineWidth = 8;
+                // Top-Left
+                ctx.beginPath();
+                ctx.moveTo(80, 80 + bLength); ctx.lineTo(80, 80); ctx.lineTo(80 + bLength, 80);
+                ctx.stroke();
+                // Top-Right
+                ctx.beginPath();
+                ctx.moveTo(width - 80, 80 + bLength); ctx.lineTo(width - 80, 80); ctx.lineTo(width - 80 - bLength, 80);
+                ctx.stroke();
+                // Bottom-Left
+                ctx.beginPath();
+                ctx.moveTo(80, height - 80 - bLength); ctx.lineTo(80, height - 80); ctx.lineTo(80 + bLength, height - 80);
+                ctx.stroke();
+                // Bottom-Right
+                ctx.beginPath();
+                ctx.moveTo(width - 80, height - 80 - bLength); ctx.lineTo(width - 80, height - 80); ctx.lineTo(width - 80 - bLength, height - 80);
+                ctx.stroke();
+
+                // Telemetry labels
+                ctx.fillStyle = "rgba(34, 211, 238, 0.85)";
+                ctx.font = "24px monospace";
+                ctx.textAlign = "left";
+                ctx.fillText("REC SYSTEM: LIVE", 110, 120);
+                ctx.fillText("SYS_v4.88", width - 250, 120);
+
+                ctx.fillText("SHUTTER: 1/250s", 110, height - 110);
+                ctx.textAlign = "right";
+                ctx.fillText(`FGB_DIR / ${activeFolderCode || 'UNRESOLVED'}`, width - 110, height - 110);
+
+            } else if (selectedTemplate === 'retro') {
+                // Polaroid-style bottom rotate block container
+                ctx.fillStyle = "rgba(255, 255, 255, 0.95)";
+                ctx.shadowColor = "rgba(0, 0, 0, 0.4)";
+                ctx.shadowBlur = 30;
+
+                const cardW = 480;
+                const cardH = 180;
+                const cardX = 100;
+                const cardY = height - cardH - 100;
+
+                ctx.translate(cardX + cardW / 2, cardY + cardH / 2);
+                ctx.rotate(-2 * Math.PI / 180);
+
+                ctx.fillRect(-cardW / 2, -cardH / 2, cardW, cardH);
+
+                ctx.shadowColor = "transparent"; // Reset shadow
+                ctx.fillStyle = "#94a3b8"; // Slate 400
+                ctx.font = "bold 20px monospace";
+                ctx.textAlign = "left";
+                ctx.fillText("EVENT SNAPSHOT", -cardW / 2 + 30, -cardH / 2 + 50);
+
+                ctx.fillStyle = "#1e293b"; // Slate 800
+                ctx.font = "bold 28px monospace";
+                ctx.fillText(activeFolderCode || 'LIVE UNIT', -cardW / 2 + 30, -cardH / 2 + 95);
+
+                ctx.fillStyle = "#64748b"; // Slate 500
+                ctx.font = "bold 22px monospace";
+                ctx.fillText(new Date().toLocaleDateString(), -cardW / 2 + 30, -cardH / 2 + 140);
+
+            } else if (selectedTemplate === 'party') {
+                // Bright party neon frames
+                ctx.strokeStyle = "rgba(52, 211, 153, 0.8)"; // Emerald 400
+                ctx.lineWidth = 12;
+                ctx.strokeRect(40, 40, width - 80, height - 80);
+
+                // Colorful festive shapes
+                ctx.font = "52px sans-serif";
+                ctx.fillText("🎉", 100, 120);
+                ctx.fillText("✨", width - 180, 120);
+                ctx.fillText("🎸", 100, height - 100);
+                ctx.fillText("🍻", width - 180, height - 100);
+
+                // Centralized footer label banner
+                ctx.fillStyle = "#10b981"; // Emerald 500
+                const bannerW = 320;
+                const bannerH = 64;
+                ctx.fillRect(width / 2 - bannerW / 2, height - 100 - bannerH / 2, bannerW, bannerH);
+
+                ctx.fillStyle = "#020617"; // Slate 950 text
+                ctx.font = "black 26px sans-serif";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText("CELEBRATE LIVE!", width / 2, height - 100);
+            }
+
+            ctx.restore();
+        }
+
+        // ==========================================
+        // LOCAL DIRECTORY SYNC ENGINE (ADMIN FULL WRITE CONTROL)
+        // ==========================================
+        async function connectLocalFolder() {
+            try {
+                // Request operational access to a specific local folder
+                const handle = await window.showDirectoryPicker({
+                    mode: 'readwrite'
+                });
+
+                if (handle) {
+                    localDirHandle = handle;
+                    
+                    // Persist handle directly inside our IndexedDB Config store
+                    await saveConfigToDB("localDirHandle", handle);
+
+                    setupLocalSyncState();
+                    showToast(`Mounted Local Directory: "${handle.name}"`, "success");
+                    logActivity(`Mounted sync folder: ${handle.name}`);
+
+                    // Trigger first manual sync loop instantly
+                    await reconcileLocalDrive();
+                }
+            } catch (err) {
+                console.error("Local Directory picker aborted:", err);
+                showToast("Local folder authorization aborted.", "warning");
+            }
+        }
+
+        async function attemptAutoRestoreLocalFolder() {
+            const savedHandle = await getConfigFromDB("localDirHandle");
+            if (savedHandle) {
+                localDirHandle = savedHandle;
+                // Query modern browser permissions state
+                const opt = { mode: 'readwrite' };
+                const permStatus = await localDirHandle.queryPermission(opt);
+                
+                if (permStatus === 'granted') {
+                    setupLocalSyncState();
+                } else {
+                    // Update button UI indicating re-authorization required
+                    const syncBadge = document.getElementById('sync-status-badge');
+                    syncBadge.textContent = "Authorized (Paused)";
+                    syncBadge.className = "px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-950/60 text-amber-400";
+                    
+                    const connBtnText = document.getElementById('connect-folder-btn-text');
+                    connBtnText.textContent = "Re-Authorize local drive folder";
+                    
+                    const nameLabel = document.getElementById('connected-folder-name');
+                    nameLabel.textContent = `Pending folder: "${localDirHandle.name}"`;
+                    nameLabel.classList.remove('hidden');
+                }
+            }
+        }
+
+        function setupLocalSyncState() {
+            const syncBadge = document.getElementById('sync-status-badge');
+            syncBadge.textContent = "Active Sync";
+            syncBadge.className = "px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-950/80 text-emerald-400 animate-pulse";
+
+            const connBtnText = document.getElementById('connect-folder-btn-text');
+            connBtnText.textContent = "Switch Sync Folder";
+
+            const nameLabel = document.getElementById('connected-folder-name');
+            nameLabel.textContent = `Local Folder: "${localDirHandle.name}"`;
+            nameLabel.classList.remove('hidden');
+
+            document.getElementById('force-sync-btn').classList.remove('hidden');
+
+            // Set up background reconciliation thread polling every 4 seconds
+            if (localSyncIntervalId) clearInterval(localSyncIntervalId);
+            localSyncIntervalId = setInterval(reconcileLocalDrive, 4000);
+        }
+
+        async function triggerManualReconciliation() {
+            showToast("Force-synchronizing folders...", "warning");
+            await reconcileLocalDrive();
+            showToast("Local Drive Synced!", "success");
+        }
+
+        // Creates corresponding directory structures in the local drive
+        async function createLocalSubdirectory(folderCode) {
+            if (!localDirHandle) return;
+            try {
+                await localDirHandle.getDirectoryHandle(folderCode, { create: true });
+                console.log(`Verified/Created local subdirectory: ${folderCode}`);
+            } catch (err) {
+                console.error("Local write subdirectory error:", err);
+            }
+        }
+
+        // Writes a captured Blob asset directly to local disk
+        async function autoSaveToLocalDrive(folderCode, fileBlob, filename) {
+            if (!localDirHandle) return;
+            try {
+                // Verify directory exists
+                const subDir = await localDirHandle.getDirectoryHandle(folderCode, { create: true });
+                const fileRef = await subDir.getFileHandle(filename, { create: true });
+                
+                // Write binary sequence
+                const writableStream = await fileRef.createWritable();
+                await writableStream.write(fileBlob);
+                await writableStream.close();
+                console.log(`Auto-saved media locally: ${folderCode}/${filename}`);
+            } catch (err) {
+                console.error("Local disk write error:", err);
+                showToast("Local write blocked. Re-connect folder directory.", "error");
+            }
+        }
+
+        // Reconciles changes from local drive back into IndexedDB
+        async function reconcileLocalDrive() {
+            if (!localDirHandle) return;
+
+            try {
+                // Ensure active write/read permissions
+                const perm = await localDirHandle.queryPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') return;
+
+                // 1. Gather all subfolders inside local drive
+                const localDirs = [];
+                for await (const entry of localDirHandle.values()) {
+                    if (entry.kind === 'directory') {
+                        localDirs.push(entry);
+                    }
+                }
+
+                const dbFolders = await getAllFoldersFromDB();
+                const dbFolderCodes = dbFolders.map(f => f.code);
+
+                // 2. Register any brand new subdirectories made locally on computer
+                for (const dir of localDirs) {
+                    const code = dir.name.toUpperCase();
+                    if (!dbFolderCodes.includes(code)) {
+                        await createFolderInDB(code);
+                        logActivity(`Detected local directory creation: ${code}`);
+                    }
+
+                    // 3. Scan files inside this subfolder
+                    const localFiles = [];
+                    for await (const fileEntry of dir.values()) {
+                        if (fileEntry.kind === 'file') {
+                            localFiles.push(fileEntry);
+                        }
+                    }
+
+                    const dbMedia = await getMediaForFolder(code);
+                    const dbFilenames = dbMedia.map(m => m.filename);
+
+                    // Import any new local assets into IndexedDB (Real-time viewing)
+                    for (const fileHandle of localFiles) {
+                        if (!dbFilenames.includes(fileHandle.name)) {
+                            const rawFile = await fileHandle.getFile();
+                            
+                            // Map custom file mime types
+                            let mimeType = rawFile.type;
+                            if (!mimeType) {
+                                if (rawFile.name.endsWith('.jpg') || rawFile.name.endsWith('.jpeg')) mimeType = 'image/jpeg';
+                                else if (rawFile.name.endsWith('.png')) mimeType = 'image/png';
+                                else if (rawFile.name.endsWith('.webm')) mimeType = 'video/webm';
+                                else if (rawFile.name.endsWith('.mp4')) mimeType = 'video/mp4';
+                            }
+
+                            await saveMediaToDB(code, rawFile, mimeType, rawFile.name);
+                            logActivity(`Imported local file: ${rawFile.name} -> ${code}`);
+                        }
+                    }
+
+                    // Remove assets deleted locally on computer
+                    const localFilenames = localFiles.map(f => f.name);
+                    for (const media of dbMedia) {
+                        if (!localFilenames.includes(media.filename)) {
+                            // Deletion transaction
+                            const tx = db.transaction("media", "readwrite");
+                            tx.objectStore("media").delete(media.id);
+                            logActivity(`Deleted media asset from portal: ${media.filename}`);
+                        }
+                    }
+                }
+
+                // 4. Remove directories deleted on local drive
+                const localDirNames = localDirs.map(d => d.name.toUpperCase());
+                for (const dbFolder of dbFolders) {
+                    if (!localDirNames.includes(dbFolder.code)) {
+                        await deleteFolderFromDB(dbFolder.code);
+                        logActivity(`Removed deleted directory from portal: ${dbFolder.code}`);
+                    }
+                }
+
+                // 5. Update Directory view and active captures dynamically
+                await syncDirectoryView();
+                if (activeFolderCode) {
+                    await updateSuiteMediaDisplay();
+                }
+
+                // Customer gallery real-time refreshing
+                if (activePortal === 'customer' && !document.getElementById('customer-gallery-screen').classList.contains('hidden')) {
+                    const clientCode = document.getElementById('customer-active-code').textContent;
+                    await populateCustomerGallery(clientCode);
+                }
+
+            } catch (err) {
+                console.error("Local directory reconciliation loop failure:", err);
+            }
+        }
+
+        // ==========================================
+        // STAFF DIRECTORY MANAGEMENT & MANUAL ACTIONS
+        // ==========================================
+        function toggleManualInput() {
+            manualInputCard.classList.toggle('hidden');
+            if (!manualInputCard.classList.contains('hidden')) {
+                manualCodeInput.focus();
+            }
+        }
+
+        async function registerManualCode() {
+            const val = manualCodeInput.value.trim().toUpperCase();
+            if (!val) {
+                showToast("Value entry is empty.", "error");
+                return;
+            }
+
+            await createFolderInDB(val);
+            showToast(`Created folder directory: ${val}`, "success");
+            logActivity(`Manually added folder: ${val}`);
+            
+            manualCodeInput.value = '';
+            manualInputCard.classList.add('hidden');
+            
+            await syncDirectoryView();
+            openCaptureSuite(val);
+        }
+
+        async function syncDirectoryView() {
+            const folders = await getAllFoldersFromDB();
+            
+            // Count configurations
+            statFolders.textContent = folders.length;
+            const totalMediaCount = await getAllMediaCount();
+            statTotalMedia.textContent = totalMediaCount;
+
+            if (folders.length === 0) {
+                foldersDirectoryList.innerHTML = `
+                    <div class="text-center py-12 text-slate-600 text-xs italic">
+                        No folders configured yet. Click Manual Folder Code or scan back-end codes to start.
+                    </div>
+                `;
+                return;
+            }
+
+            // Populate directory cards
+            foldersDirectoryList.innerHTML = '';
+            for (const folder of folders) {
+                const assets = await getMediaForFolder(folder.code);
+                const count = assets.length;
+
+                const div = document.createElement('div');
+                div.className = `p-4 flex justify-between items-center transition-all ${activeFolderCode === folder.code ? 'bg-indigo-950/40 border-l-4 border-indigo-500' : 'hover:bg-slate-900/60'}`;
+                div.innerHTML = `
+                    <div class="cursor-pointer flex-grow" onclick="openCaptureSuite('${folder.code}')">
+                        <h4 class="text-xs font-bold text-white tracking-wide font-mono">${folder.code}</h4>
+                        <span class="text-[10px] text-slate-400 font-medium block mt-0.5">Created: ${new Date(folder.timestamp).toLocaleDateString()}</span>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[10px] bg-slate-900 border border-slate-800 text-indigo-300 font-bold px-2.5 py-0.5 rounded-full">${count} Files</span>
+                        <button onclick="promptDeleteFolder('${folder.code}')" class="p-1 hover:bg-slate-800 rounded text-red-400 hover:text-red-300 transition-all">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+                foldersDirectoryList.appendChild(div);
+            }
+            lucide.createIcons();
+        }
+
+        function filterDirectory() {
+            const filter = document.getElementById('directory-search').value.toUpperCase();
+            const listItems = foldersDirectoryList.children;
+            
+            for (let i = 0; i < listItems.length; i++) {
+                const h4 = listItems[i].querySelector('h4');
+                if (h4) {
+                    const text = h4.innerText || h4.textContent;
+                    if (text.toUpperCase().indexOf(filter) > -1) {
+                        listItems[i].classList.remove('hidden');
+                    } else {
+                        listItems[i].classList.add('hidden');
+                    }
+                }
+            }
+        }
+
+        async function promptDeleteFolder(code) {
+            // Remove matching records instantly
+            await deleteFolderFromDB(code);
+            showToast(`Deleted folder: ${code}`, "warning");
+            logActivity(`Deleted folder & contents: ${code}`);
+
+            // Remove folder directory on local drive if connected
+            if (localDirHandle) {
+                try {
+                    await localDirHandle.removeEntry(code, { recursive: true });
+                } catch (e) {
+                    console.log("Could not delete matching local subdirectory folder:", e);
+                }
+            }
+            
+            if (activeFolderCode === code) {
+                closeCaptureSuite();
+            }
+            syncDirectoryView();
+        }
+
+        function logActivity(message) {
+            if (emptyHistoryRow) {
+                emptyHistoryRow.classList.add('hidden');
+            }
+            const row = document.createElement('tr');
+            row.className = "border-b border-slate-900 hover:bg-slate-900/40";
+            row.innerHTML = `
+                <td class="px-4 py-2 font-medium text-slate-300 select-all">${message}</td>
+                <td class="px-4 py-2 text-slate-500">${new Date().toLocaleTimeString()}</td>
+            `;
+            historyRows.insertBefore(row, historyRows.firstChild);
+        }
+
+        // ==========================================
+        // ACTIVE CAPTURE SUITE (PHOTO & VIDEO)
+        // ==========================================
+        async function openCaptureSuite(code) {
+            activeFolderCode = code;
+            activeFolderTitle.textContent = code;
+            captureSuiteCard.classList.remove('hidden');
+
+            // Autoscroll capture panel into viewpoint on mobile
+            captureSuiteCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            
+            // Sync specific panel details
+            await updateSuiteMediaDisplay();
+            await syncDirectoryView();
+            updateLiveTemplatePreview();
+        }
+
+        function closeCaptureSuite() {
+            // Safety exit recording if active
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                mediaRecorder.stop();
+            }
+            activeFolderCode = null;
+            captureSuiteCard.classList.add('hidden');
+            syncDirectoryView();
+            updateLiveTemplatePreview();
+        }
+
+        async function updateSuiteMediaDisplay() {
+            if (!activeFolderCode) return;
+
+            const assets = await getMediaForFolder(activeFolderCode);
+            const photos = assets.filter(item => item.mimeType.startsWith("image/"));
+            const videos = assets.filter(item => item.mimeType.startsWith("video/"));
+
+            suitePhotoCountLabel.textContent = photos.length;
+            suiteVideoCountLabel.textContent = videos.length;
+
+            if (assets.length === 0) {
+                suiteGalleryGrid.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-slate-600 text-xs italic">
+                        Folder is currently empty. Start capturing above!
+                    </div>
+                `;
+                return;
+            }
+
+            suiteGalleryGrid.innerHTML = '';
+            assets.forEach((asset) => {
+                const itemDiv = document.createElement('div');
+                itemDiv.className = "relative rounded-lg overflow-hidden aspect-square border border-slate-800 bg-slate-900 group";
+                
+                // Create Revokable Blob URLs for browser RAM viewing
+                const assetUrl = URL.createObjectURL(asset.fileBlob);
+
+                if (asset.mimeType.startsWith("image/")) {
+                    itemDiv.innerHTML = `
+                        <img src="${assetUrl}" class="w-full h-full object-cover animate-[fadeIn_0.15s_ease-out]">
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                            <button onclick="viewMediaLightbox('${assetUrl}', 'image')" class="p-1.5 bg-slate-900 hover:bg-indigo-600 text-white rounded shadow-md"><i data-lucide="eye" class="w-3.5 h-3.5"></i></button>
+                            <a href="${assetUrl}" download="${asset.filename}" class="p-1.5 bg-slate-900 hover:bg-indigo-600 text-white rounded shadow-md"><i data-lucide="download" class="w-3.5 h-3.5"></i></a>
+                        </div>
+                    `;
+                } else {
+                    itemDiv.innerHTML = `
+                        <video src="${assetUrl}" class="w-full h-full object-cover animate-[fadeIn_0.15s_ease-out]"></video>
+                        <div class="absolute top-1.5 right-1.5 bg-red-600/90 text-[8px] font-bold uppercase tracking-wider text-white px-1.5 py-0.5 rounded flex items-center gap-0.5 shadow">
+                            <i data-lucide="play" class="w-2.5 h-2.5 fill-white"></i> Video
+                        </div>
+                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
+                            <button onclick="viewMediaLightbox('${assetUrl}', 'video')" class="p-1.5 bg-slate-900 hover:bg-indigo-600 text-white rounded shadow-md"><i data-lucide="play" class="w-3.5 h-3.5"></i></button>
+                            <a href="${assetUrl}" download="${asset.filename}" class="p-1.5 bg-slate-900 hover:bg-indigo-600 text-white rounded shadow-md"><i data-lucide="download" class="w-3.5 h-3.5"></i></a>
+                        </div>
+                    `;
+                }
+                suiteGalleryGrid.appendChild(itemDiv);
+            });
+            lucide.createIcons();
+        }
+
+        // Captures image using active `<video>` frame rendering via canvas context drawing with hard upscaling
+        async function triggerPhotoCapture() {
+            if (!isScannerRunning || !cameraStream) {
+                showToast("Ensure Camera Scanner is active first to view live feed.", "warning");
+                return;
+            }
+
+            try {
+                const videoElement = document.querySelector('#reader video');
+                if (!videoElement) throw new Error("Video element missing");
+
+                // Get targeted photo dimension rules based on print selections
+                const photoSizeChoice = document.getElementById('photo-size-select').value;
+                let targetW = 3840;
+                let targetH = 2880; // Default 6R Landscape
+
+                if (photoSizeChoice === '4r_landscape') {
+                    targetW = 3840; targetH = 2560; // 3:2 aspect
+                } else if (photoSizeChoice === '4r_portrait') {
+                    targetW = 2560; targetH = 3840; // 2:3 aspect
+                } else if (photoSizeChoice === '6r_landscape') {
+                    targetW = 3840; targetH = 2880; // 4:3 aspect
+                } else if (photoSizeChoice === '6r_portrait') {
+                    targetW = 2880; targetH = 3840; // 3:4 aspect
+                }
+
+                // Create off-screen high-fidelity rendering pipeline
+                const canvas = document.createElement('canvas');
+                canvas.width = targetW;
+                canvas.height = targetH;
+                const ctx = canvas.getContext('2d');
+
+                // Apply premium anti-aliased scaling configurations
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+
+                // Calculate crop dimensions to fill canvas nicely (Cover algorithm)
+                const videoW = videoElement.videoWidth;
+                const videoH = videoElement.videoHeight;
+                const videoAspect = videoW / videoH;
+                const targetAspect = targetW / targetH;
+
+                let drawW, drawH, drawX, drawY;
+
+                if (videoAspect > targetAspect) {
+                    drawH = targetH;
+                    drawW = targetH * videoAspect;
+                    drawX = (targetW - drawW) / 2;
+                    drawY = 0;
+                } else {
+                    drawW = targetW;
+                    drawH = targetW / videoAspect;
+                    drawX = 0;
+                    drawY = (targetH - drawH) / 2;
+                }
+
+                // Draw base raw video frame scaled up
+                ctx.drawImage(videoElement, drawX, drawY, drawW, drawH);
+
+                // Burn overlay graphics/templates directly onto the high-res 4K container
+                drawTemplateToCanvas(ctx, targetW, targetH);
+
+                canvas.toBlob(async (blob) => {
+                    const filename = `photo_4k_${Date.now()}.jpg`;
+                    await saveMediaToDB(activeFolderCode, blob, "image/jpeg", filename);
+                    
+                    // AUTO SAVE TO CONNECTED LOCAL DISK
+                    await autoSaveToLocalDrive(activeFolderCode, blob, filename);
+
+                    showToast("4K Photo Captured & Saved!", "success");
+                    logActivity(`Captured 4K photo with template inside: ${activeFolderCode}`);
+                    await updateSuiteMediaDisplay();
+                    await syncDirectoryView();
+                }, "image/jpeg", 0.95); // High quality JPEG parameter
+
+            } catch (err) {
+                console.error("4K Capture failure:", err);
+                showToast("Failed to compile 4K snapshot.", "error");
+            }
+        }
+
+        // Toggles high-res video capture loop using canvas streaming & MediaRecorder
+        function toggleVideoCapture() {
+            if (!isScannerRunning || !cameraStream) {
+                showToast("Ensure Camera Scanner is active first to view live feed.", "warning");
+                return;
+            }
+
+            const recordBtnText = document.getElementById('record-btn-text');
+            const recordBtnIcon = document.getElementById('record-btn-icon');
+            const captureVideoBtn = document.getElementById('capture-video-btn');
+
+            if (mediaRecorder && mediaRecorder.state === "recording") {
+                // Stop Recording
+                mediaRecorder.stop();
+                return;
+            }
+
+            try {
+                const videoElement = document.querySelector('#reader video');
+                if (!videoElement) throw new Error("Camera feed target element missing.");
+
+                // Configure target dimensions for video based on selected aspect ratio
+                let targetW = 3840;
+                let targetH = 2160; // default Horizontal (16:9)
+
+                if (currentVideoOrientation === 'vertical') {
+                    targetW = 2160;
+                    targetH = 3840; // Vertical (9:16)
+                }
+
+                // Create off-screen canvas running pipeline
+                const processingCanvas = document.createElement('canvas');
+                processingCanvas.width = targetW;
+                processingCanvas.height = targetH;
+                const processingCtx = processingCanvas.getContext('2d');
+
+                // Enable anti-aliasing rescaling
+                processingCtx.imageSmoothingEnabled = true;
+                processingCtx.imageSmoothingQuality = 'high';
+
+                // Render dynamic stream frames at 30 FPS
+                const renderFrameToCanvas = () => {
+                    if (!isScannerRunning || (mediaRecorder && mediaRecorder.state !== "recording")) {
+                        if (canvasRenderLoopId) cancelAnimationFrame(canvasRenderLoopId);
+                        return;
+                    }
+                    
+                    // Cover algorithm to crop incoming camera streams nicely inside target format
+                    const videoW = videoElement.videoWidth;
+                    const videoH = videoElement.videoHeight;
+                    const videoAspect = videoW / videoH;
+                    const targetAspect = targetW / targetH;
+
+                    let drawW, drawH, drawX, drawY;
+
+                    if (videoAspect > targetAspect) {
+                        drawH = targetH;
+                        drawW = targetH * videoAspect;
+                        drawX = (targetW - drawW) / 2;
+                        drawY = 0;
+                    } else {
+                        drawW = targetW;
+                        drawH = targetW / videoAspect;
+                        drawX = 0;
+                        drawY = (targetH - drawH) / 2;
+                    }
+
+                    // Render scaled video feed frame
+                    processingCtx.drawImage(videoElement, drawX, drawY, drawW, drawH);
+                    
+                    // Render template overlays on top
+                    drawTemplateToCanvas(processingCtx, targetW, targetH);
+                    
+                    canvasRenderLoopId = requestAnimationFrame(renderFrameToCanvas);
+                };
+
+                // Initialize loop
+                renderFrameToCanvas();
+
+                // Capture compiled canvas output track stream
+                const streamToRecord = processingCanvas.captureStream(30); // Native fluid 30 FPS rate
+
+                // Audio track insertion to preserve microphone sounds
+                if (cameraStream.getAudioTracks().length > 0) {
+                    streamToRecord.addTrack(cameraStream.getAudioTracks()[0]);
+                }
+
+                recordedChunks = [];
+                // Query WebM container with VP9 high compression encoding for rich 4K compatibility
+                const options = { mimeType: 'video/webm;codecs=vp9', videoBitsPerSecond: 15000000 }; // 15 Mbps for rich high detailed 4K data
+                if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                    options.mimeType = 'video/webm;codecs=vp8';
+                    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
+                        options.mimeType = 'video/mp4';
+                    }
+                }
+
+                mediaRecorder = new MediaRecorder(streamToRecord, options);
+                
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data && e.data.size > 0) {
+                        recordedChunks.push(e.data);
+                    }
+                };
+
+                mediaRecorder.onstop = async () => {
+                    clearInterval(videoTimerInterval);
+                    if (canvasRenderLoopId) cancelAnimationFrame(canvasRenderLoopId);
+                    recordingOverlay.classList.add('hidden');
+
+                    const superBlob = new Blob(recordedChunks, { type: options.mimeType });
+                    const filename = `clip_4k_${Date.now()}.webm`;
+                    
+                    await saveMediaToDB(activeFolderCode, superBlob, options.mimeType, filename);
+                    
+                    // AUTO SAVE TO CONNECTED LOCAL DISK
+                    await autoSaveToLocalDrive(activeFolderCode, superBlob, filename);
+
+                    showToast("4K Video recorded successfully!", "success");
+                    logActivity(`Captured template-burned 4K video: ${activeFolderCode}`);
+
+                    // Reset button states
+                    recordBtnText.textContent = "Record Video";
+                    captureVideoBtn.className = "py-3 px-4 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-2";
+                    recordBtnIcon.setAttribute('data-lucide', 'video');
+                    lucide.createIcons();
+
+                    await updateSuiteMediaDisplay();
+                    await syncDirectoryView();
+                };
+
+                mediaRecorder.start();
+
+                // Fire up UI Timer
+                videoRecordingStartTime = Date.now();
+                recordingOverlay.classList.remove('hidden');
+                recordingOverlay.classList.add('flex');
+                
+                videoTimerInterval = setInterval(() => {
+                    const elapsed = Math.floor((Date.now() - videoRecordingStartTime) / 1000);
+                    const mins = String(Math.floor(elapsed / 60)).padStart(2, '0');
+                    const secs = String(elapsed % 60).padStart(2, '0');
+                    recordingTimer.textContent = `${mins}:${secs}`;
+                }, 1000);
+
+                // Morph Active Button interface
+                recordBtnText.textContent = "Stop Recording";
+                captureVideoBtn.className = "py-3 px-4 bg-slate-900 border border-red-500 text-red-500 rounded-xl text-xs font-bold transition-all flex flex-col items-center gap-2 animate-pulse";
+                recordBtnIcon.setAttribute('data-lucide', 'square');
+                lucide.createIcons();
+
+            } catch (err) {
+                console.error("Media Recorder initiation failure:", err);
+                showToast("Browser does not support Recording API constraints.", "error");
+            }
+        }
+
+        // Simple Full-Scale Lightbox element
+        function viewMediaLightbox(url, type) {
+            const lb = document.createElement('div');
+            lb.className = "fixed inset-0 bg-black/95 z-[100] flex items-center justify-center p-4 backdrop-blur-md animate-[fadeIn_0.2s_ease-out]";
+            
+            const closeBtn = `<button onclick="this.parentElement.remove()" class="absolute top-6 right-6 p-2 bg-slate-900 border border-slate-800 text-white rounded-full hover:bg-slate-800"><i data-lucide="x" class="w-6 h-6"></i></button>`;
+            
+            let itemMarkup = '';
+            if (type === 'image') {
+                itemMarkup = `<img src="${url}" class="max-w-full max-h-[85vh] object-contain rounded-xl shadow-2xl animate-[scaleIn_0.2s_ease-out]">`;
+            } else {
+                itemMarkup = `<video src="${url}" controls autoplay class="max-w-full max-h-[85vh] rounded-xl shadow-2xl"></video>`;
+            }
+
+            lb.innerHTML = `
+                ${closeBtn}
+                ${itemMarkup}
+            `;
+            document.body.appendChild(lb);
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // CLIENT-SIDE PORTAL & TIMEOUT SECURITY
+        // ==========================================
+        function startCustomerPortalScan() {
+            const modal = document.getElementById('customer-scan-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            try {
+                customerQrCode = new Html5Qrcode("customer-reader");
+                const config = {
+                    fps: 15,
+                    qrbox: (w, h) => {
+                        const s = Math.min(w, h) * 0.7;
+                        return { width: s, height: s };
+                    }
+                };
+
+                customerQrCode.start(
+                    { facingMode: "environment" },
+                    config,
+                    (decodedText) => {
+                        triggerBeep();
+                        triggerHaptic();
+                        document.getElementById('customer-vault-code').value = decodedText;
+                        stopCustomerPortalScan();
+                        unlockCustomerVault();
+                    },
+                    () => { /* Loop */ }
+                );
+            } catch (err) {
+                console.error("Customer camera loop init failure:", err);
+                showToast("Could not activate camera scanner.", "error");
+                stopCustomerPortalScan();
+            }
+        }
+
+        async function stopCustomerPortalScan() {
+            const modal = document.getElementById('customer-scan-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            if (customerQrCode) {
+                try {
+                    await customerQrCode.stop();
+                } catch (e) { /* Silent */ }
+                customerQrCode = null;
+            }
+        }
+
+        async function unlockCustomerVault() {
+            const rawCode = document.getElementById('customer-vault-code').value.trim().toUpperCase();
+            if (!rawCode) {
+                showToast("Please enter a valid credential.", "warning");
+                return;
+            }
+
+            // Check database directory directly
+            const folders = await getAllFoldersFromDB();
+            const exists = folders.some(f => f.code === rawCode);
+
+            if (!exists) {
+                showToast("Credential code not registered. Contact Support Desk.", "error");
+                return;
+            }
+
+            // Progress Step Screens
+            document.getElementById('customer-auth-screen').classList.add('hidden');
+            document.getElementById('customer-gallery-screen').classList.remove('hidden');
+            document.getElementById('customer-active-code').textContent = rawCode;
+
+            // Load personal gallery
+            await populateCustomerGallery(rawCode);
+
+            // Trigger Inactivity / viewing duration security limit (5 mins)
+            resetCustomerSessionTimer();
+        }
+
+        function exitCustomerVault() {
+            clearCustomerSessionTimer();
+            hideTimeoutModal();
+
+            document.getElementById('customer-vault-code').value = '';
+            document.getElementById('customer-auth-screen').classList.remove('hidden');
+            document.getElementById('customer-gallery-screen').classList.add('hidden');
+            showToast("Logged out securely.", "success");
+        }
+
+        // Timer initialization & security routines
+        function resetCustomerSessionTimer() {
+            clearCustomerSessionTimer();
+            hideTimeoutModal();
+            
+            // Set background timer for 5 minutes
+            customerSessionTimer = setTimeout(() => {
+                promptCustomerTimeoutWarning();
+            }, CUSTOMER_TIMEOUT_MS);
+        }
+
+        function clearCustomerSessionTimer() {
+            if (customerSessionTimer) clearTimeout(customerSessionTimer);
+            if (customerCountdownInterval) clearInterval(customerCountdownInterval);
+        }
+
+        function promptCustomerTimeoutWarning() {
+            const modal = document.getElementById('customer-timeout-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            let timeLeft = TIMEOUT_WARN_COUNTDOWN_SEC;
+            const countdownSpan = document.getElementById('timeout-countdown');
+            countdownSpan.textContent = timeLeft;
+
+            customerCountdownInterval = setInterval(() => {
+                timeLeft--;
+                countdownSpan.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(customerCountdownInterval);
+                    exitCustomerVault(); // Force security exit
+                }
+            }, 1000);
+        }
+
+        function customerExtendSession() {
+            resetCustomerSessionTimer();
+            showToast("Session successfully extended!", "success");
+        }
+
+        function hideTimeoutModal() {
+            const modal = document.getElementById('customer-timeout-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        async function populateCustomerGallery(code) {
+            const mediaGrid = document.getElementById('customer-media-grid');
+            const mediaCountLabel = document.getElementById('customer-media-count');
+            
+            const assets = await getMediaForFolder(code);
+            mediaCountLabel.textContent = `${assets.length} Items`;
+
+            if (assets.length === 0) {
+                mediaGrid.innerHTML = `
+                    <div class="col-span-full text-center py-20 text-slate-500 space-y-2">
+                        <i data-lucide="ghost" class="w-10 h-10 mx-auto text-slate-700"></i>
+                        <h4 class="font-bold text-white">Your personal gallery is empty</h4>
+                        <p class="text-xs max-w-xs mx-auto text-slate-400">Ask staff members to register photos and video clips onto your band number: <span class="font-mono font-bold text-slate-200">${code}</span></p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            mediaGrid.innerHTML = '';
+            assets.forEach(asset => {
+                const assetUrl = URL.createObjectURL(asset.fileBlob);
+                const isImage = asset.mimeType.startsWith('image/');
+                const card = document.createElement('div');
+                card.className = "bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg hover:border-indigo-500/50 transition-all flex flex-col justify-between";
+                
+                let mediaMarkup = '';
+                if (isImage) {
+                    mediaMarkup = `
+                        <div class="aspect-square relative overflow-hidden bg-black cursor-pointer" onclick="viewMediaLightbox('${assetUrl}', 'image')">
+                            <img src="${assetUrl}" class="w-full h-full object-cover hover:scale-105 transition-all duration-300">
+                        </div>
+                    `;
+                } else {
+                    mediaMarkup = `
+                        <div class="aspect-square relative bg-black flex items-center justify-center cursor-pointer" onclick="viewMediaLightbox('${assetUrl}', 'video')">
+                            <video src="${assetUrl}" class="w-full h-full object-cover"></video>
+                            <div class="absolute inset-0 bg-black/30 flex items-center justify-center">
+                                <span class="w-12 h-12 bg-indigo-600 rounded-full flex items-center justify-center text-white shadow shadow-indigo-950"><i data-lucide="play" class="w-5 h-5 fill-white ml-0.5"></i></span>
+                            </div>
+                        </div>
+                    `;
+                }
+
+                card.innerHTML = `
+                    ${mediaMarkup}
+                    <div class="p-4 flex justify-between items-center bg-slate-950">
+                        <div>
+                            <span class="text-[10px] text-slate-500 block uppercase tracking-widest font-bold">${isImage ? 'Photo File' : 'Video Clip'}</span>
+                            <span class="text-[11px] font-mono text-slate-300 break-all">${asset.filename}</span>
+                        </div>
+                        <a href="${assetUrl}" download="${asset.filename}" class="p-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl transition-all shadow-md">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                        </a>
+                    </div>
+                `;
+                mediaGrid.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        // Packs and downloads all personal media inside active gallery
+        async function downloadAllCustomerMedia() {
+            const activeCode = document.getElementById('customer-active-code').textContent;
+            const assets = await getMediaForFolder(activeCode);
+
+            if (assets.length === 0) {
+                showToast("No files to download.", "warning");
+                return;
+            }
+
+            // Downloader trigger iteration loop
+            assets.forEach((asset, idx) => {
+                setTimeout(() => {
+                    const u = URL.createObjectURL(asset.fileBlob);
+                    const link = document.createElement('a');
+                    link.href = u;
+                    link.download = asset.filename;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                }, idx * 300); // Prevent browser bottleneck block by spacing out triggers slightly
+            });
+            showToast(`Downloading ${assets.length} items!`, "success");
+        }
+
+        // ==========================================
+        // SYSTEM RESET CONTROL SET
+        // ==========================================
+        function promptResetSession() {
+            toggleConfirmModal(true);
+        }
+
+        function toggleConfirmModal(show) {
+            const modal = document.getElementById('confirm-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function executeResetSession() {
+            // Delete databases and storage stores
+            const deleteRequest = indexedDB.deleteDatabase(DB_NAME);
+            deleteRequest.onsuccess = () => {
+                location.reload();
+            };
+            deleteRequest.onerror = () => {
+                showToast("Could not clear out active databases.", "error");
+                toggleConfirmModal(false);
+            };
+        }
+
+        // ==========================================
+        // GOOGLE AUTHENTICATION FUNCTIONS
+        // ==========================================
+        async function signInWithGoogle() {
+            if (!window.FgbAuth) {
+                showToast("Firebase is still loading. Please wait and try again.", "warning");
+                return;
+            }
+            try {
+                const { GoogleAuthProvider, signInWithPopup } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                const provider = new GoogleAuthProvider();
+                const result = await signInWithPopup(window.FgbAuth, provider);
+                showToast("Signed in as " + result.user.email, "success");
+                lucide.createIcons();
+            } catch (err) {
+                if (err.code === 'auth/popup-closed-by-user') {
+                    showToast("Sign-in cancelled.", "warning");
+                } else if (err.code === 'auth/unauthorized-domain') {
+                    showToast("Domain not authorized. Add this domain in Firebase Console → Authentication → Settings → Authorized Domains.", "error");
+                } else {
+                    showToast("Google sign-in failed: " + err.message, "error");
+                }
+            }
+        }
+
+        async function signOutStaff() {
+            if (!window.FgbAuth) {
+                showToast("Firebase is still loading. Please try again.", "warning");
+                return;
+            }
+            try {
+                const { signOut } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
+                await signOut(window.FgbAuth);
+                showToast("Signed out successfully.", "success");
+                lucide.createIcons();
+            } catch (err) {
+                showToast("Sign out error: " + err.message, "error");
+            }
+        }
+
+        // Toast Pop up alerts dispatcher
+        function showToast(message, type = "success") {
+            const toastContainer = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `p-4 rounded-2xl shadow-xl flex items-center gap-3 border transition-all text-xs font-bold max-w-sm pointer-events-auto transform translate-y-2 opacity-0 duration-300 backdrop-blur-md`;
+            
+            let colorClasses = "bg-slate-900 text-slate-100 border-slate-800 shadow-slate-950/20";
+            let iconSvg = "";
+
+            if (type === "success") {
+                colorClasses = "bg-emerald-950/90 text-emerald-200 border-emerald-900/30 shadow-emerald-950/20";
+                iconSvg = `<i data-lucide="check-circle" class="w-4 h-4 text-emerald-400"></i>`;
+            } else if (type === "warning") {
+                colorClasses = "bg-amber-950/90 text-amber-200 border-amber-900/30 shadow-amber-950/20";
+                iconSvg = `<i data-lucide="alert-circle" class="w-4 h-4 text-amber-400"></i>`;
+            } else if (type === "error") {
+                colorClasses = "bg-rose-950/90 text-rose-200 border-rose-900/30 shadow-rose-950/20";
+                iconSvg = `<i data-lucide="x-circle" class="w-4 h-4 text-rose-400"></i>`;
+            }
+
+            toast.className += ` ${colorClasses}`;
+            toast.innerHTML = `
+                ${iconSvg}
+                <span>${message}</span>
+            `;
+
+            toastContainer.appendChild(toast);
+            lucide.createIcons();
+            
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+    </script>
+</body>
+</html>
